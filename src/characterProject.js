@@ -1,5 +1,5 @@
 import { activeAnimation, id, makeAnimation, makeProject } from './studio';
-import { MOTIONS, guessLegGuides, makeMotion, motionBounds } from './motion';
+import { MOTIONS, MOTION_RECIPE_VERSION, guessLegGuides, makeMotion, motionBounds, timeMotionFrames } from './motion';
 import { planAnimations } from './animationPlan';
 import { designedAppearance, makeDesignedSprite } from './spriteGeneration';
 import { MAX_CANVAS_SIZE, transformPixels } from './canvasGeometry';
@@ -57,7 +57,7 @@ function positionSourceSprite(source, facingLeft, savedPosition) {
 function posedFrames(project, frame, layer, motion, floats, settings) {
   const bounds = motionBounds(project, frame, layer);
   if (!bounds) return null;
-  const guides = guessLegGuides(project, frame, layer, bounds);
+  const guides = guessLegGuides(project, frame, layer, bounds, settings.version);
   const options = { ...guides, ...settings };
   const gait = GLIDING_GAITS[motion.id];
   const posed = floats && gait && settings.legStart === undefined ? null : makeMotion(project, frame, layer, motion, bounds, options);
@@ -80,13 +80,14 @@ export function makeCharacterProject(source, description, packId, options = {}) 
 
   const animationPlan = options.animations ?? planAnimations(description, packId).animations;
   const animations = animationPlan.map(({ name, motion, fps }) => {
-    const settings = { amount: 1, direction };
+    const settings = { amount: 1, direction, version: MOTION_RECIPE_VERSION };
     const frames = posedFrames(project, frame, layer, motion, floats, settings);
     if (!frames) throw new Error('Could not generate ' + name + ' for this character.');
-    return makeAnimation(name, frames.map((item, index) => {
+    const linkedFrames = frames.map((item, index) => {
       const next = item === frame ? { ...item, id: id() } : item;
       return character ? { ...next, characterPose: item === frame ? {} : { motion: motion.id, index, settings } } : next;
-    }), fps);
+    });
+    return makeAnimation(name, timeMotionFrames(linkedFrames, motion, fps), fps);
   });
   return { ...project, character, animations, activeAnimationId: animations[0].id };
 }
@@ -175,8 +176,12 @@ export function customizeCharacter(project, customization) {
       const { w, h } = original;
       const pixels = applyEdits(original.pixels, pose.baseEdits);
       const frame = { pixels: { [layer.id]: pixels } };
-      const { amount, direction, legStart, split } = pose.settings || {};
-      const settings = { amount: Number.isFinite(amount) ? Math.max(.25, Math.min(2, amount)) : 1, direction: direction === -1 ? -1 : 1 };
+      const { amount, direction, legStart, split, version } = pose.settings || {};
+      const settings = {
+        amount: Number.isFinite(amount) ? Math.max(.25, Math.min(2, amount)) : 1,
+        direction: direction === -1 ? -1 : 1,
+        version: version === MOTION_RECIPE_VERSION ? MOTION_RECIPE_VERSION : 1,
+      };
       if (Number.isInteger(legStart) && legStart > 0 && legStart < h) settings.legStart = legStart;
       if (Number.isInteger(split) && split > 0 && split < w) settings.split = split;
       cache.set(key, { w, h, pixels, frames: posedFrames({ ...project, w, h }, frame, layer, motion, floats, settings) });

@@ -3,31 +3,31 @@ import { empty, linePoints } from './studio';
 // The four values in each pose are horizontal lean, lift, extension, and trail frame.
 export const COMBAT_MOTIONS = [
   {
-    id: 'kick', name: 'Kick', description: 'Windup and a sweeping kick', combat: 'leg',
+    id: 'kick', name: 'Kick', description: 'Plant, chamber, and sweep through the kick', combat: 'leg', fps: 14,
     poses: [[0, 0, 0, 0], [-0.4, 0, -0.25, 0], [-0.2, 0.3, -0.4, 0],
       [0.45, 0.25, 0.9, 1], [0.65, 0.28, 1, 2], [0.35, 0.1, 0.55, 3], [-0.1, 0, 0, 0], [0, 0, 0, 0]],
     trails: [{ path: [[0.66, 0.97], [0.91, 0.91], [1.07, 0.76], [1.1, 0.59]], colors: ['#438ddd', '#7deaff', '#e5fdff'] }],
   },
   {
-    id: 'punch', name: 'Punch', description: 'A quick hit with an impact flash', combat: 'arm',
+    id: 'punch', name: 'Punch', description: 'A short windup and a quick hit', combat: 'arm', fps: 16,
     poses: [[0, 0, 0, 0], [-0.45, 0, -0.45, 0], [-0.7, 0, -0.4, 0],
       [0.8, 0.08, 1, 1], [0.68, 0.02, 0.85, 2], [0.28, 0, 0.38, 3], [-0.15, 0, -0.18, 0], [0, 0, 0, 0]],
     trails: [{ path: [[0.63, 0.61], [0.88, 0.6], [1.07, 0.57]], colors: ['#e26946', '#ffc165', '#fff4c9'], burst: true }],
   },
   {
-    id: 'sword-1', name: 'Sword attack 1', description: 'A wide, golden slash', combat: 'arm',
+    id: 'sword-1', name: 'Sword attack 1', description: 'A wide, golden slash', combat: 'arm', fps: 14,
     poses: [[0, 0, 0, 0], [-0.3, 0.12, -0.35, 0], [-0.55, 0.22, -0.5, 0],
       [0.28, 0.12, 0.64, 1], [0.65, 0, 1, 2], [0.44, 0, 0.56, 3], [0.18, 0, 0.25, 0], [0, 0, 0, 0]],
     trails: [{ path: [[0.38, 0.25], [0.73, 0.24], [1.01, 0.37], [1.14, 0.55], [1.05, 0.69], [0.77, 0.76]], colors: ['#c77047', '#ffbb5a', '#fff1bf'] }],
   },
   {
-    id: 'sword-2', name: 'Sword attack 2', description: 'A rising blue arc', combat: 'arm',
+    id: 'sword-2', name: 'Sword attack 2', description: 'A rising blue arc', combat: 'arm', fps: 14,
     poses: [[0, 0, 0, 0], [-0.28, 0, -0.37, 0], [-0.3, 0, -0.48, 0],
       [0.18, 0.26, 0.58, 1], [0.46, 0.66, 0.9, 2], [0.3, 0.48, 0.35, 3], [0.15, 0.22, 0, 0], [0, 0, 0, 0]],
     trails: [{ path: [[0.76, 0.95], [1.03, 0.77], [1.12, 0.54], [1.04, 0.28], [0.88, 0.1]], colors: ['#516ae2', '#82c9ff', '#f4fbff'] }],
   },
   {
-    id: 'sword-3', name: 'Sword attack 3', description: 'A two-slash violet combo', combat: 'arm',
+    id: 'sword-3', name: 'Sword attack 3', description: 'A two-slash violet combo', combat: 'arm', fps: 16,
     poses: [[0, 0, 0, 0], [-0.46, 0, -0.4, 0], [0.4, 0.12, 0.67, 1], [0.67, 0.18, 1, 2],
       [0.2, 0, 0.32, 3], [-0.25, 0.12, -0.35, 0], [0.39, 0.3, 0.64, 4], [0.76, 0.22, 1, 5],
       [0.36, 0, 0.5, 6], [0.08, 0, 0.16, 0], [0, 0, 0, 0]],
@@ -49,7 +49,7 @@ function fitTrailAxis(values, length, margin) {
   return values.map(value => Math.round(start + (value - low) * scale));
 }
 
-export function combatPose(source, w, h, bounds, motion, pose, amount, direction) {
+export function combatPose(source, w, h, bounds, motion, pose, amount, direction, refined = false) {
   const [lean, lift, reach, effect] = pose;
   const pixels = empty(w, h);
   const bodyShift = Math.round(lean * Math.max(1, bounds.width * 0.15 * amount));
@@ -72,10 +72,14 @@ export function combatPose(source, w, h, bounds, motion, pose, amount, direction
     const side = clamp((across - 0.36) / 0.64, 0, 1);
     const weight = motion.combat === 'leg' ? clamp((down - 0.67) / 0.33, 0, 1)
       : Math.max(0, 1 - Math.abs(down - 0.59) / 0.25);
-    const extension = Math.round(reachDistance * reach * side * weight) * direction;
-    const limbLift = motion.combat === 'leg' ? Math.round(Math.max(0, reach) * height * 0.18 * weight * side) : 0;
-    const nextX = clamp(x + shift + extension, 0, w - 1);
-    const nextY = Math.max(0, y - rise - limbLift);
+    // Keep the supporting foot in place as the chest turns into a strike.
+    const upperBody = refined ? clamp((1 - down) / .3, 0, 1) : 1;
+    const strikingSide = refined && motion.combat === 'leg' ? clamp((across - .47) / .43, 0, 1) : side;
+    const extension = Math.round(reachDistance * reach * strikingSide * weight) * direction;
+    const legLift = refined ? Math.max(0, reach) * .22 + lift * .10 : Math.max(0, reach) * .18;
+    const limbLift = motion.combat === 'leg' ? Math.round(height * legLift * weight * strikingSide) : 0;
+    const nextX = clamp(x + Math.round(shift * upperBody) + extension, 0, w - 1);
+    const nextY = Math.max(0, y - Math.round(rise * upperBody) - limbLift);
     if (extension || limbLift) extended.push([nextX, nextY, color]);
     else set(nextX, nextY, color);
   });

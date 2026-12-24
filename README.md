@@ -41,6 +41,12 @@ The production build goes to `dist/`.
 - **Manage colors.** Create, rename, and reorder custom palettes in the bottom dock. Import GPL, PAL, hex text, or image colors, and export GIMP Palette (`.gpl`) files. **Artwork colors** shows colors from the current frame or the whole project and lets you replace matching colors across frames.
 - **Import and export.** Open individual images, import animated GIFs as editable frames, or slice a sprite sheet. Export a single PNG, a PNG sheet in a strip or grid, an animated GIF, or an editable `.pixelsprout.json` project.
 
+## Fine-tune a generated animation
+
+In **Motion Maker**, choose a preset, adjust **Motion amount** and **Speed**, and drag **Preview frame** to inspect individual poses. Walk and run detect the legs automatically. Use **Leg guides** if a costume or a wide silhouette makes the split inaccurate. Jump and attack presets vary the time spent on each pose so takeoffs, landings, and strikes read clearly.
+
+Choose **Save as animation** to keep the clip separately, or **Insert frames** to add its poses to the current clip. Saved clips keep their timing in the editor and in animated GIF exports. Choose an FPS in the Animations panel to give every frame in the active clip the same duration.
+
 ## Handy shortcuts
 
 | Shortcut | Action |

@@ -954,6 +954,8 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border: 0; bo
 .motion-setting span { display: flex; justify-content: space-between; gap: 5px; color: var(--text); font-size: 11px; }
 .motion-setting small { color: var(--muted); font: 10px var(--mono); }
 .motion-setting input { width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.motion-scrub { margin-top: 7px; }
+.motion-reset-guides { margin-top: 8px; min-height: 26px; font-size: 11px; }
 .motion-guide-settings { min-width: 0; margin: 0; padding: 6px 9px 9px; border: 1px solid var(--edge); border-radius: 6px; }
 .motion-guide-settings legend { padding-inline: 4px; font-size: 12px; font-weight: 650; }
 .motion-guide-settings p { font-size: 11px; }

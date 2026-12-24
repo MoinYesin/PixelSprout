@@ -12,7 +12,7 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/silkscreen/latin-400.css';
 import { activeAnimation, changeAnimation, empty, flood, frameDuration, id, linePoints, makeAnimation,
   makeFrame, makeProject, mapProjectFrames, paintFrame, readProject, renderFrame } from './studio';
-import { MOTIONS, MOTION_GROUPS, guessLegGuides, makeMotion, motionBounds, motionGroup } from './motion';
+import { MOTIONS, MOTION_GROUPS, MOTION_RECIPE_VERSION, guessLegGuides, makeMotion, motionBounds, motionGroup, timeMotionFrames } from './motion';
 import { SpriteGenerator } from './SpriteGenerator';
 import { NewProject } from './NewProject';
 import { CharacterSettings, EnvironmentSettings } from './ProjectSettings';
@@ -221,29 +221,38 @@ function AnimationNameDialog({ title, initialValue, existing, close, save }) {
 function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, saveAnimation, openAnimation }) {
   const [style, setStyle] = useState(MOTIONS[0]);
   const [category, setCategory] = useState('movement');
-  const [direction, setDirection] = useState(1);
+  const [direction, setDirection] = useState(project.character?.facingLeft ? -1 : 1);
   const [step, setStep] = useState(0);
   const [preview, setPreview] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'source' : 'loop');
   const [amount, setAmount] = useState(100);
+  const [speed, setSpeed] = useState(100);
   const [savedAnimation, setSavedAnimation] = useState(null);
   const bounds = useMemo(() => motionBounds(project, frame, layer), [project, frame, layer]);
   const [guides, setGuides] = useState(() => guessLegGuides(project, frame, layer, bounds));
   const { legStart, split } = guides;
   const gait = Boolean(style.stride);
-  const directional = style.combat || style.directional || (style.group && !style.propEffect && style.poses.some(pose => pose[0] || pose[4]));
-  const previewFps = style.fps || fps;
+  const directional = gait || style.combat || style.directional || (style.group && !style.propEffect && style.poses.some(pose => pose[0] || pose[4]));
+  const previewFps = Math.min(30, Math.max(1, Math.round((style.fps || fps) * speed / 100)));
   const showGuide = gait && bounds && preview === 'source';
-  const frames = useMemo(() => {
-    const settings = { amount: amount / 100, legStart, split, direction };
+  const generatedFrames = useMemo(() => {
+    const settings = { amount: amount / 100, legStart, split, direction, version: MOTION_RECIPE_VERSION };
     const generated = makeMotion(project, frame, layer, style, bounds, settings);
     return generated && linkMotionFrames(project, frame, layer, generated, style, settings);
   }, [project, frame, layer, style, bounds, amount, legStart, split, direction]);
+  const frames = useMemo(() => generatedFrames && timeMotionFrames(generatedFrames, style, previewFps),
+    [generatedFrames, style, previewFps]);
+  const frameStep = frames ? step % frames.length : 0;
+  const previewFrame = preview === 'source' ? frame : (frames?.[frameStep] || frame);
+  const insertableFrames = frames?.filter(item => item.id !== frame.id).map(item =>
+    previewFps === fps || item.delayMs !== undefined
+      ? item
+      : { ...item, delayMs: Math.round(frameDuration(item, previewFps)) });
 
   useEffect(() => {
     if (!frames || preview !== 'loop') return;
-    const timer = setInterval(() => setStep(value => (value + 1) % frames.length), 1000 / previewFps);
-    return () => clearInterval(timer);
-  }, [frames, preview, previewFps]);
+    const timer = setTimeout(() => setStep(value => (value + 1) % frames.length), frameDuration(previewFrame, previewFps));
+    return () => clearTimeout(timer);
+  }, [frames, preview, previewFps, previewFrame, frameStep]);
 
   function changeGuide(guide, value) {
     setGuides(previous => ({ ...previous, [guide]: Number(value) }));
@@ -264,7 +273,7 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
       <div className="motion-visual">
         <div className="motion-preview checker">
           <div className="motion-art" style={{ width: (project.w / Math.max(project.w, project.h)) * 100 + '%', aspectRatio: project.w + '/' + project.h }}>
-            <Bitmap project={project} frame={preview === 'loop' ? (frames?.[step % frames.length] || frame) : frame} />
+            <Bitmap project={project} frame={previewFrame} />
             {showGuide && <div className="motion-guide" style={{ top: legStart / project.h * 100 + '%' }} aria-hidden="true">
               <i style={{ left: split / project.w * 100 + '%' }} />
             </div>}
@@ -272,8 +281,17 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
         </div>
         <div className="motion-preview-mode" role="group" aria-label="Motion preview">
           <button aria-pressed={preview === 'source'} onClick={() => setPreview('source')}>Source frame</button>
-          <button aria-pressed={preview === 'loop'} onClick={() => { setStep(0); setPreview('loop'); }}>Loop preview</button>
+          <button aria-pressed={preview === 'loop'} disabled={!frames}
+            onClick={() => setPreview(preview === 'loop' ? 'frame' : 'loop')}>
+            {preview === 'loop' ? 'Pause preview' : 'Play preview'}
+          </button>
         </div>
+        {frames && <label className="motion-setting motion-scrub">
+          <span>Preview frame <small>{frameStep + 1} / {frames.length}</small></span>
+          <input type="range" min={0} max={frames.length - 1} value={frameStep} aria-label="Preview frame"
+            aria-valuetext={'Frame ' + (frameStep + 1) + ' of ' + frames.length}
+            onChange={event => { setStep(Number(event.target.value)); setPreview('frame'); }} />
+        </label>}
       </div>
       <div className="motion-presets">
         <div className="segments" role="group" aria-label="Motion category">
@@ -290,11 +308,18 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
       </div>
     </div>
     {bounds && <div className="motion-settings">
-      <label className="motion-setting">
-        <span>Motion amount <small aria-hidden="true">{amount}%</small></span>
-        <input type="range" min="50" max="150" step="25" value={amount} aria-valuetext={amount + '%'}
-          onChange={event => { setAmount(Number(event.target.value)); setStep(0); }} />
-      </label>
+      <div className="studio-field-grid">
+        <label className="motion-setting">
+          <span>Motion amount <small aria-hidden="true">{amount}%</small></span>
+          <input type="range" min="50" max="150" step="25" value={amount} aria-valuetext={amount + '%'}
+            onChange={event => { setAmount(Number(event.target.value)); setStep(0); }} />
+        </label>
+        <label className="motion-setting">
+          <span>Speed <small aria-hidden="true">{speed}%</small></span>
+          <input type="range" min="50" max="150" step="10" value={speed} aria-valuetext={speed + '%'}
+            onChange={event => setSpeed(Number(event.target.value))} />
+        </label>
+      </div>
       {directional && <div className="motion-direction">
         <span>Motion side</span>
         <div className="segments" role="group" aria-label="Motion side">
@@ -304,7 +329,7 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
       </div>}
       {gait && bounds.height > 1 && bounds.width > 1 && <fieldset className="motion-guide-settings">
         <legend>Leg guides</legend>
-        <p>Set where the legs start and where they meet. Walk and run animate each side in turn.</p>
+        <p>Motion Maker looks for the feet automatically. Adjust the guides if the legs bend in the wrong place.</p>
         <div>
           <label className="motion-setting">
             <span>Leg start <small aria-hidden="true">Row {legStart + 1}</small></span>
@@ -317,6 +342,10 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
               onChange={event => changeGuide('split', event.target.value)} />
           </label>
         </div>
+        <button type="button" className="secondary-button motion-reset-guides"
+          onClick={() => { setGuides(guessLegGuides(project, frame, layer, bounds)); setPreview('source'); setStep(0); }}>
+          Reset to auto
+        </button>
       </fieldset>}
     </div>}
     {!frames && <p className="motion-note" role="status">{!bounds ? 'Select a visible layer with artwork to generate motion.'
@@ -327,13 +356,13 @@ function MotionDialog({ project, frame, layer, fps, close, insert, exportLoop, s
       <button className="secondary-button" onClick={() => openAnimation(savedAnimation.id)}>Open {savedAnimation.name}</button>
     </div>}
     <div className="dialog-actions motion-actions">
-      {frames && <span>{frames.length} frames in the preview · {previewFps} FPS</span>}
+      {frames && <span>{frames.length} frames · {(frames.reduce((ms, item) => ms + frameDuration(item, previewFps), 0) / 1000).toFixed(2)} s loop</span>}
       <div>
         <button className="secondary-button" disabled={!frames} onClick={() => exportLoop(frames, style.id)}>
           <ArrowDownToLine size={15} /> Download loop PNG
         </button>
-        <button className="secondary-button" disabled={!frames} onClick={() => insert(frames.filter(item => item.id !== frame.id))}>
-          <Plus size={16} /> {frames ? 'Insert ' + (frames.length - 1) + ' frames' : 'Insert frames'}
+        <button className="secondary-button" disabled={!insertableFrames?.length} onClick={() => insert(insertableFrames)}>
+          <Plus size={16} /> {insertableFrames ? 'Insert ' + insertableFrames.length + ' frames' : 'Insert frames'}
         </button>
         <button className="primary-button" disabled={!frames} onClick={() => setSavedAnimation(saveAnimation(style.name, frames, previewFps))}>
           Save as animation
@@ -433,7 +462,7 @@ function App({ initialProject }) {
       [id, transformPixels(displayFrame.pixels[id], project.w, project.h, { rotate: rotationPreview })]));
     return { ...shown, pixels };
   }, [displayFrame, rotationPreview, project, previewOpacity, checkedIds]);
-  const hasGifTiming = frames.some(item => item.delayMs !== undefined);
+  const hasCustomTiming = frames.some(item => item.delayMs !== undefined);
   const validGrid = Number.isInteger(Number(gridColumns)) && Number(gridColumns) >= 1 && Number(gridColumns) <= frames.length;
   const exportColumns = exportType !== 'sheet' || layout === 'vertical' ? 1
     : layout === 'grid' ? Math.max(1, Math.min(frames.length, Number(gridColumns) || 1)) : frames.length;
@@ -622,7 +651,7 @@ function App({ initialProject }) {
   }
 
   function setAnimationFps(next) {
-    const updatedFrames = hasGifTiming ? frames.map(({ delayMs, ...item }) => item) : frames;
+    const updatedFrames = hasCustomTiming ? frames.map(({ delayMs, ...item }) => item) : frames;
     commit(changeAnimation(project, animation.id, { fps: next, frames: updatedFrames }));
   }
 
@@ -1696,9 +1725,9 @@ function App({ initialProject }) {
           rename={() => { setFrameDrawer(false); setDialog('animation-rename'); }}
           remove={() => { setFrameDrawer(false); setDialog('animation-delete'); }}
           speedControl={
-            <label className="fps-control" title={hasGifTiming ? 'Using original GIF timing. Choose an FPS to give all frames the same duration.' : 'Animation speed'}>
-              <select aria-label="Frames per second" value={hasGifTiming ? 'gif' : fps} onChange={event => setAnimationFps(Number(event.target.value))}>
-                {hasGifTiming && <option value="gif" disabled>GIF timing</option>}
+            <label className="fps-control" title={hasCustomTiming ? 'Using individual frame durations. Choose an FPS to give all frames the same duration.' : 'Animation speed'}>
+              <select aria-label="Frames per second" value={hasCustomTiming ? 'custom' : fps} onChange={event => setAnimationFps(Number(event.target.value))}>
+                {hasCustomTiming && <option value="custom" disabled>Custom</option>}
                 {Array.from({ length: 30 }, (_, n) => <option key={n + 1} value={n + 1}>{n + 1} FPS</option>)}
               </select><ChevronDown size={12} />
             </label>

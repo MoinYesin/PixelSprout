@@ -2,6 +2,9 @@ import { empty, id } from './studio';
 import { COMBAT_MOTIONS, combatPose } from './combatMotion';
 import { ACTION_MOTIONS, actionPose } from './actionMotion';
 import { PROP_MOTIONS, propPose } from './propMotion';
+import { inferLegGuides, JUMP_BEATS, naturalGait, naturalJump, prepareGait } from './naturalMotion';
+
+export const MOTION_RECIPE_VERSION = 2;
 
 export const MOTION_GROUPS = [
   ['movement', 'Movement'], ['combat', 'Combat'], ['actions', 'Actions'], ['effects', 'Effects'], ['props', 'Props'],
@@ -10,15 +13,15 @@ export const motionGroup = motion => motion.group || (motion.combat ? 'combat' :
 
 export const MOTIONS = [
   {
-    id: 'walk', name: 'Walk', description: 'Alternating steps', aliases: 'walk|walking|stroll', stride: 0.13, lift: 0.10, bob: 0.045,
+    id: 'walk', name: 'Walk', description: 'Planted steps and a gentle weight shift', aliases: 'walk|walking|stroll', stride: 0.13, lift: 0.10, bob: 0.045, fps: 12,
     poses: [[0, 0], [0.75, 0.65], [1, 1], [0.55, 0.4], [0, 0], [-0.75, -0.65], [-1, -1], [-0.55, -0.4]],
   },
   {
-    id: 'run', name: 'Run', description: 'Long strides and a bounce', aliases: 'run|running|sprint|sprinting|jog', stride: 0.23, lift: 0.19, bob: 0.10,
+    id: 'run', name: 'Run', description: 'Forward lean and a brief airborne phase', aliases: 'run|running|sprint|sprinting|jog', stride: 0.23, lift: 0.19, bob: 0.10, fps: 16,
     poses: [[0, 0], [1, 1], [0.55, 0.65], [-1, -1], [-0.55, -0.65]],
   },
   {
-    id: 'jump', name: 'Jump', description: 'Crouch, take off, and land', aliases: 'jump|jumping|hop', rise: 0.3,
+    id: 'jump', name: 'Jump', description: 'Anticipation, an eased arc, and a soft landing', aliases: 'jump|jumping|hop', rise: 0.3, fps: 14,
     poses: [[0, 0], [0, 1], [0.55, 0], [0.92, 0], [1, 0], [0.67, 0], [0.26, 0], [0, 0.6]],
   },
   {
@@ -64,8 +67,9 @@ export function motionBounds(project, frame, layer) {
   return right < 0 ? null : { left, right, top, bottom, width: right - left + 1, height: bottom - top + 1 };
 }
 
-export function guessLegGuides(project, frame, layer, bounds) {
+export function guessLegGuides(project, frame, layer, bounds, version = MOTION_RECIPE_VERSION) {
   if (!bounds) return { legStart: 0, split: 0 };
+  if (version === MOTION_RECIPE_VERSION) return inferLegGuides(frame.pixels[layer.id], project.w, bounds);
   const start = bounds.top + Math.max(1, Math.floor(bounds.height * 0.73));
   const center = bounds.left + Math.ceil(bounds.width / 2);
   const source = frame.pixels[layer.id];
@@ -147,24 +151,58 @@ function gaitPose(w, h, bounds, motion, [stridePhase, liftPhase], amount, parts,
   return pixels;
 }
 
-export function makeMotion(project, frame, layer, motion, bounds, { legStart, split, amount, direction = 1 }) {
+export function makeMotion(project, frame, layer, motion, bounds, { legStart, split, amount, direction = 1, version = MOTION_RECIPE_VERSION }) {
   if (!bounds) return null;
   const { w, h } = project;
   const source = frame.pixels[layer.id];
+  const refined = version === MOTION_RECIPE_VERSION;
+  const newGait = refined && motion.stride;
+  const newJump = refined && motion.id === 'jump';
+  const withPixels = pixels => ({ id: id(), opacity: frame.opacity, pixels: { ...frame.pixels, [layer.id]: pixels } });
+  const changed = frames => frames.some(item => item.pixels[layer.id].some((color, index) => color !== source[index]));
+
+  if (newGait) {
+    const rig = prepareGait(source, w, bounds, legStart, split);
+    if (!rig) return null;
+    const count = motion.id === 'run' ? 10 : 12;
+    // Sample the middle of each interval to catch the brief airborne pose.
+    const frames = Array.from({ length: count }, (_, index) =>
+      withPixels(naturalGait(w, h, bounds, motion, rig, (index + .5) / count, amount, direction)));
+    const first = frames[0].pixels[layer.id];
+    return frames.some(item => item.pixels[layer.id].some((color, index) => color !== first[index])) ? frames : null;
+  }
+  if (newJump) {
+    const frames = JUMP_BEATS.map(([lift, stretch]) =>
+      withPixels(naturalJump(source, w, h, bounds, lift, stretch, amount)));
+    return changed(frames) ? [frame, ...frames] : null;
+  }
   const parts = motion.stride ? splitGait(source, w, legStart, split) : null;
   if (motion.stride && !parts) return null;
 
-  const frames = motion.poses.slice(1).map((pose, index) => {
+  const returnsToSource = refined && motion.combat && motion.poses.at(-1).every(value => value === 0);
+  const frames = motion.poses.slice(1, returnsToSource ? -1 : undefined).map((pose, index) => {
     let pixels;
-    if (motion.combat) pixels = combatPose(source, w, h, bounds, motion, pose, amount, direction);
+    if (motion.combat) pixels = combatPose(source, w, h, bounds, motion, pose, amount, direction, refined);
     else if (motion.propEffect) pixels = propPose(source, w, h, bounds, motion.propEffect, pose, amount, direction);
     else if (motion.group) pixels = actionPose(source, w, h, bounds, motion, pose, amount, direction, index + 1);
     else if (parts) pixels = gaitPose(w, h, bounds, motion, pose, amount, parts, legStart);
     else if (motion.id === 'jump') pixels = jumpPose(source, w, h, bounds, motion, pose, amount);
     else pixels = translatePose(source, w, h, bounds, motion, pose, amount, direction);
-    return { id: id(), pixels: { ...frame.pixels, [layer.id]: pixels } };
+    return withPixels(pixels);
   });
 
-  if (!frames.some(item => item.pixels[layer.id].some((color, index) => color !== source[index]))) return null;
+  if (!changed(frames)) return null;
   return motion.sourceLast ? [...frames, frame] : [frame, ...frames];
+}
+
+export function timeMotionFrames(frames, motion, fps) {
+  const jumpTiming = [1.6, .85, 1.1, .55, .75, .85, .9, 1, .9, .75, .65, 1.15, .9];
+  return frames.map(({ delayMs, ...frame }, index) => {
+    if (motion.id !== 'jump' && !motion.combat) return delayMs === undefined ? frames[index] : frame;
+    const effect = motion.poses[index]?.[3] || 0;
+    const attackTiming = index === 0 ? 1.8 : index === frames.length - 1 ? 1.25 :
+      effect === 0 ? 1.08 : effect % 3 === 1 ? .55 : effect % 3 === 2 ? .85 : .72;
+    const weight = motion.id === 'jump' ? (jumpTiming[index] ?? 1) : attackTiming;
+    return { ...frame, delayMs: Math.max(20, Math.round(1000 * weight / fps)) };
+  });
 }
