@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#13171e" />
+    <title>PixelSprout — Sprite Studio</title>
+  </head>
+  <body>
+    <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+      <input type="hidden" name="form-name" value="feedback" />
+      <input name="bot-field" />
+      <select name="category">
+        <option>Feature request</option>
+        <option>Bug report</option>
+        <option>General feedback</option>
+      </select>
+      <textarea name="message"></textarea>
+      <input type="email" name="email" />
+    </form>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
