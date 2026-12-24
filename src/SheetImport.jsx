@@ -60,7 +60,7 @@ export function SheetImport({ openProject }) {
     context.imageSmoothingEnabled = false;
     context.drawImage(sheet.canvas, 0, 0, canvas.width, canvas.height);
     const sx = canvas.width / sheet.canvas.width, sy = canvas.height / sheet.canvas.height;
-    context.strokeStyle = '#b5ff86';
+    context.strokeStyle = '#cccccc';
     for (const cell of layout?.cells || [])
       context.strokeRect(cell.x * sx + .5, cell.y * sy + .5, Math.max(1, values.w * sx - 1), Math.max(1, values.h * sy - 1));
   });

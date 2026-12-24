@@ -9,6 +9,7 @@ import {
 import '@fontsource-variable/inter';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/silkscreen/latin-400.css';
 import { activeAnimation, changeAnimation, empty, flood, frameDuration, id, linePoints, makeAnimation,
   makeFrame, makeProject, mapProjectFrames, paintFrame, readProject, renderFrame } from './studio';
 import { MOTIONS, MOTION_GROUPS, guessLegGuides, makeMotion, motionBounds, motionGroup } from './motion';
@@ -173,7 +174,7 @@ function Rename({ label, value, save, close, maxLength }) {
   </form>;
 }
 
-function AnimationBar({ project, selected, select, create, rename, remove, motion, highlightMotion, expanded, playbackControls, children }) {
+function AnimationBar({ project, selected, select, create, rename, remove, motion, highlightMotion, playbackControls, speedControl }) {
   const list = useRef(null);
 
   useLayoutEffect(() => {
@@ -182,26 +183,25 @@ function AnimationBar({ project, selected, select, create, rename, remove, motio
     if (active.offsetTop < strip.scrollTop || active.offsetTop + active.offsetHeight > strip.scrollTop + strip.clientHeight) {
       strip.scrollTop = active.offsetTop;
     }
-  }, [selected.id, expanded]);
+  }, [selected.id]);
 
-  return <aside className={'media-sidebar' + (expanded ? ' expanded' : '')} id="animation-sidebar" aria-label="Frames and animations">
-    {children}
-    <div className="sidebar-playback" role="group" aria-label="Animation playback">{playbackControls}</div>
-    <section className="animation-bar" aria-label="Animations">
-      <div className="animation-heading"><h2 className="animation-label"><ListVideo size={15} /> Animations</h2></div>
-      <div ref={list} className="animation-list" role="group" aria-label="Switch animation">
-        {project.animations.map(item => <button key={item.id} type="button" className="animation-tab"
-          title={item.name} aria-pressed={item.id === selected.id} onClick={() => select(item.id)}>{item.name}</button>)}
-      </div>
-      <div className="animation-actions">
-        <IconButton icon={Plus} label="New animation" onClick={create} />
-        <IconButton icon={Pencil} label="Rename animation" onClick={rename} />
-        <IconButton icon={Trash2} label="Delete animation" onClick={remove} disabled={project.animations.length < 2} />
-      </div>
+  return <section className="animation-bar" aria-label="Animations">
+    <div className="animation-heading">
+      <h2 className="animation-label"><ListVideo size={15} /> Animations</h2>{speedControl}
+    </div>
+    <div ref={list} className="animation-list" role="group" aria-label="Switch animation">
+      {project.animations.map(item => <button key={item.id} type="button" className="animation-tab"
+        title={item.name} aria-pressed={item.id === selected.id} onClick={() => select(item.id)}>{item.name}</button>)}
+    </div>
+    <div className="animation-actions">
+      <IconButton icon={Plus} label="New animation" onClick={create} />
+      <IconButton icon={Pencil} label="Rename animation" onClick={rename} />
+      <IconButton icon={Trash2} label="Delete animation" onClick={remove} disabled={project.animations.length < 2} />
       <button type="button" className={'motion-button' + (highlightMotion ? ' tutorial-highlight' : '')}
         aria-label="Motion Maker" title="Generate a short animation" onClick={motion}><Sparkles size={14} /> Motion Maker</button>
-    </section>
-  </aside>;
+    </div>
+    <div className="animation-playback" role="group" aria-label="Animation playback">{playbackControls}</div>
+  </section>;
 }
 
 function AnimationNameDialog({ title, initialValue, existing, close, save }) {
@@ -350,7 +350,7 @@ function App({ initialProject }) {
   const { frames, fps } = animation;
   const [frameId, setFrameId] = useState(frames[0].id);
   const [frameChecks, setFrameChecks] = useState(null);
-  const [animationDrawer, setAnimationDrawer] = useState(false);
+  const [frameDrawer, setFrameDrawer] = useState(false);
   const [layerId, setLayerId] = useState(project.layers[0].id);
   const [opacityPreview, setOpacityPreview] = useState(null);
   const [frameOpacityPreview, setFrameOpacityPreview] = useState(null);
@@ -443,8 +443,8 @@ function App({ initialProject }) {
   const checks = useMemo(() => tutorialChecks(project, tutorial), [project, tutorial]);
   const tutorialStep = tutorial?.step;
   const [, toolName, toolKey, ToolIcon] = TOOLS.find(item => item[0] === tool);
-  const base = Math.min(workspaceSize[0] - 30, workspaceSize[1] - 76, 520);
-  const pixelSize = Math.max(1, Math.floor(Math.max(48, base) * zoom / 100 / Math.max(project.w, project.h)));
+  const fitScale = Math.min((workspaceSize[0] - 24) / project.w, (workspaceSize[1] - 72) / project.h);
+  const pixelSize = Math.max(1, Math.floor(fitScale * zoom / 100));
   const cursorSize = SIZED_TOOLS.includes(tool) ? brushSize : 1;
   const brushLeft = position ? position[0] - Math.floor((cursorSize - 1) / 2) : 0;
   const brushTop = position ? position[1] - Math.floor((cursorSize - 1) / 2) : 0;
@@ -604,21 +604,21 @@ function App({ initialProject }) {
   }
 
   function togglePlayback() {
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
     if (playback) selectFrame(playIndex);
     else setPlayIndex(frameIndex);
   }
 
   function addFrame() {
     insertFrames([makeFrame(project.w, project.h, project.layers)]);
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
   }
 
   function duplicateFrame() {
     if (stroke.current) return;
     const pixels = Object.fromEntries(Object.entries(displayFrame.pixels).map(([layerId, colors]) => [layerId, colors.slice()]));
     insertFrames([{ ...displayFrame, id: id(), pixels }], displayFrame);
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
   }
 
   function setAnimationFps(next) {
@@ -643,7 +643,7 @@ function App({ initialProject }) {
   }
 
   function selectAnimation(animationId) {
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
     if (animationId === animation.id) return;
     const next = project.animations.find(item => item.id === animationId);
     if (!next) return;
@@ -832,7 +832,7 @@ function App({ initialProject }) {
     commit(next);
     setFrameId(activeAnimation(next).frames[0].id);
     setFrameChecks(null);
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
     setLayerId(next.layers[0].id);
     setPlayIndex(null);
     fit();
@@ -851,7 +851,7 @@ function App({ initialProject }) {
     update(practice);
     setFrameId(practiceFrame.id);
     setFrameChecks(null);
-    setAnimationDrawer(false);
+    setFrameDrawer(false);
     setLayerId(practice.layers[0].id);
     setTool('pencil');
     setBrushSize(1);
@@ -1322,8 +1322,8 @@ function App({ initialProject }) {
       if (event.key === 'Escape') setMenu(false);
       if (dialog || event.target.closest('input, textarea, select, [contenteditable]')) return;
       const key = event.key.toLowerCase();
-      if (key === 'escape' && animationDrawer) {
-        setAnimationDrawer(false);
+      if (key === 'escape' && frameDrawer) {
+        setFrameDrawer(false);
         return;
       }
       if (key === 'escape' && wheelRotation.current) {
@@ -1425,7 +1425,7 @@ function App({ initialProject }) {
   return <div className="app">
     <header className="topbar">
       <div className="brand">
-        <div className="brand-mark" aria-hidden="true">{Array.from({ length: 9 }, (_, n) => <i key={n} />)}</div>
+        <div className="brand-mark" aria-hidden="true">{Array.from({ length: 9 }, (_, pixel) => <i key={pixel} />)}</div>
         <div className="brand-text">Pixel<span>Sprout</span><small>SPRITE STUDIO</small></div>
       </div>
       <div className="top-divider brand-divider" />
@@ -1480,11 +1480,11 @@ function App({ initialProject }) {
         onBlur={() => setToolHint(null)}
         onKeyDown={event => { if (event.key === 'Escape') setToolHint(null); }}>
         <div className="rail-label">TOOLS</div>
-        <IconButton icon={ListVideo} className={'animation-toggle' + (tutorialStep === 1 || tutorialStep === 2 ? ' tutorial-highlight' : '')}
-          label="Frames and animations" title={undefined}
-          aria-expanded={animationDrawer} aria-controls="animation-sidebar"
-          {...railTip('Frames and animations', 'Open the frame list, animation clips, and Motion Maker.')}
-          onClick={() => { setToolHint(null); setAnimationDrawer(!animationDrawer); }} />
+        <IconButton icon={ListVideo} className={'animation-toggle' + (tutorialStep === 1 ? ' tutorial-highlight' : '')}
+          label="Frames" title={undefined}
+          aria-expanded={frameDrawer} aria-controls="frame-sidebar"
+          {...railTip('Frames', 'Open the frame list for the current animation.')}
+          onClick={() => { setToolHint(null); setFrameDrawer(!frameDrawer); }} />
         <div className="rail-tools" onScroll={() => setToolHint(null)}>
           {TOOLS.map(([value, label, shortcut, Icon, description], index) => <React.Fragment key={value}>
             {(index === 4 || index === 8) && <div className="rail-divider" />}
@@ -1530,30 +1530,11 @@ function App({ initialProject }) {
         </div>}
       </aside>
 
-      <AnimationBar project={project} selected={animation} select={selectAnimation} expanded={animationDrawer}
-        motion={() => { setPlayIndex(null); setAnimationDrawer(false); setDialog('motion'); }}
-        highlightMotion={tutorialStep === 1 && !checks[0][1]}
-        create={() => { setAnimationDrawer(false); setDialog('animation-new'); }}
-        rename={() => { setAnimationDrawer(false); setDialog('animation-rename'); }}
-        remove={() => { setAnimationDrawer(false); setDialog('animation-delete'); }}
-        playbackControls={<>
-            <div className="transport">
-              <IconButton icon={SkipBack} label="Previous frame" onClick={() => selectFrame((playIndex ?? frameIndex) - 1)} />
-              <IconButton icon={playback ? Pause : Play} label={playback ? 'Pause animation' : 'Play animation'}
-                className={'play-button ' + (tutorialStep === 2 && !checks[0][1] ? 'tutorial-highlight' : '')} onClick={togglePlayback} />
-              <IconButton icon={SkipForward} label="Next frame" onClick={() => selectFrame((playIndex ?? frameIndex) + 1)} />
-            </div>
-            <label className="fps-control" title={hasGifTiming ? 'Using original GIF timing. Choose an FPS to give all frames the same duration.' : 'Animation speed'}>
-              <select aria-label="Frames per second" value={hasGifTiming ? 'gif' : fps} onChange={event => setAnimationFps(Number(event.target.value))}>
-                {hasGifTiming && <option value="gif" disabled>GIF timing</option>}
-                {Array.from({ length: 30 }, (_, n) => <option key={n + 1} value={n + 1}>{n + 1} FPS</option>)}
-              </select><ChevronDown size={12} />
-            </label>
-        </>}>
+      <aside className={'media-sidebar' + (frameDrawer ? ' expanded' : '')} id="frame-sidebar" aria-label="Frames">
         <section className="timeline" aria-label="Animation timeline">
           <div className="timeline-heading">
             <h2>Frames <span>{frames.length}</span></h2>
-            <IconButton icon={X} label="Close frames and animations" className="animation-close" onClick={() => setAnimationDrawer(false)} />
+            <IconButton icon={X} label="Close frames" className="animation-close" onClick={() => setFrameDrawer(false)} />
           </div>
           <div className="frame-tools">
             <div className="frame-selection-actions">
@@ -1570,10 +1551,10 @@ function App({ initialProject }) {
           </div>
           <FrameStrip key={animation.id} frames={frames} currentIndex={frameIndex} displayedId={displayFrame.id} selectedIds={checkedIds}
             renderFrame={item => <Bitmap project={project} frame={item} />}
-            select={index => { selectFrame(index); setAnimationDrawer(false); }} check={checkFrame}
-            add={addFrame} reorder={reorderFrame} expanded={animationDrawer} />
+            select={index => { selectFrame(index); setFrameDrawer(false); }} check={checkFrame}
+            add={addFrame} reorder={reorderFrame} expanded={frameDrawer} />
         </section>
-      </AnimationBar>
+      </aside>
 
       <section className="workarea" aria-label="Sprite editor">
         <div className="workbar">
@@ -1663,55 +1644,74 @@ function App({ initialProject }) {
 
       <aside className="inspector" aria-label="Sprite panels">
         <div className="inspector-content">
-        <section className="inspector-panel preview-panel">
-          <div className="panel-heading"><h2><Eye size={16} /> Preview</h2><span className="panel-meta"><i /> LIVE</span></div>
-          <div className="preview checker">
-            <Bitmap project={previewProject} frame={previewFrame} environment />
-          </div>
-          <button type="button" className="secondary-button preview-playback" onClick={togglePlayback}>
-            {playback ? <Pause size={14} /> : <Play size={14} />}
-            {playback ? 'Pause preview' : 'Play preview'}
-          </button>
-        </section>
+          <section className="inspector-panel preview-panel">
+            <div className="panel-heading"><h2><Eye size={16} /> Preview</h2><span className="panel-meta"><i /> LIVE</span></div>
+            <div className="preview checker">
+              <Bitmap project={previewProject} frame={previewFrame} environment />
+            </div>
+          </section>
 
-        <div className="inspector-settings">
-          <button className="secondary-button" onClick={() => setDialog('character-settings')}><Shirt size={15} /> Character</button>
-          <button className="secondary-button" onClick={() => setDialog('environment-settings')}><Mountain size={15} /> Environment</button>
-        </div>
+          <div className="inspector-settings">
+            <button className="secondary-button" onClick={() => setDialog('character-settings')}><Shirt size={15} /> Character</button>
+            <button className="secondary-button" onClick={() => setDialog('environment-settings')}><Mountain size={15} /> Environment</button>
+          </div>
 
-        <section className="inspector-panel layers-panel">
-          <div className="panel-heading"><h2><Layers size={16} /> Layers</h2><IconButton icon={Plus} label="Add layer" onClick={addLayer} /></div>
-          <div className="layer-list">
-            {project.layers.map(item => <div key={item.id} className={'layer-row ' + (item.id === layer.id ? 'selected' : '')}>
-              <IconButton icon={item.visible ? Eye : EyeOff} label={(item.visible ? 'Hide ' : 'Show ') + item.name}
-                onClick={() => changeLayer(item, { visible: !item.visible })} />
-              {renamingLayer === item.id
-                ? <Rename label="Layer name" value={item.name} maxLength={40} save={name => changeLayer(item, { name })} close={() => setRenamingLayer(null)} />
-                : <button className="layer-name" title="Double-click to rename layer" onClick={() => setLayerId(item.id)} onDoubleClick={() => setRenamingLayer(item.id)}>
-                  <span className="layer-thumbnail checker"><Bitmap project={project} frame={frame} layer={item} /></span>
-                  <span>{item.name}</span>
-                </button>}
-              {item.id === layer.id && <span className="layer-indicator" />}
-            </div>)}
-          </div>
-          <div className="layer-actions">
-            <button type="button" className="icon-button layer-command" aria-label="Duplicate layer" title="Duplicate layer"
-              onClick={duplicateLayer}><Copy size={14} /><span>Duplicate</span></button>
-            <button type="button" className="icon-button layer-command" aria-label="Merge layer down" disabled={!layer.visible || !below?.visible}
-              title={below && (!layer.visible || !below.visible) ? 'Show both layers before merging' : 'Merge layer down'}
-              onClick={() => setDialog('merge-layer')}><Merge size={14} /><span>Merge</span></button>
-            <IconButton icon={ArrowUp} label="Move layer up" onClick={() => moveLayer(-1)} disabled={layer === project.layers[0]} />
-            <IconButton icon={ArrowDown} label="Move layer down" onClick={() => moveLayer(1)} disabled={layer === project.layers.at(-1)} />
-            <IconButton icon={Trash2} label="Delete layer" onClick={deleteLayer} disabled={project.layers.length < 2} />
-          </div>
-          <OpacitySlider key={layer.id} label="Layer opacity" name="Layer opacity" value={draftOpacity ?? layer.opacity ?? 1}
-            preview={value => setOpacityPreview(value === null ? null : { id: layer.id, value })}
-            save={value => {
-              setOpacityPreview(null);
-              if (value !== (layer.opacity ?? 1)) changeLayer(layer, { opacity: value });
-            }} />
-        </section>
+          <section className="inspector-panel layers-panel">
+            <div className="panel-heading"><h2><Layers size={16} /> Layers</h2><IconButton icon={Plus} label="Add layer" onClick={addLayer} /></div>
+            <div className="layer-actions">
+              <button type="button" className="icon-button layer-command" aria-label="Duplicate layer" title="Duplicate layer"
+                onClick={duplicateLayer}><Copy size={14} /><span>Duplicate</span></button>
+              <button type="button" className="icon-button layer-command" aria-label="Merge layer down" disabled={!layer.visible || !below?.visible}
+                title={below && (!layer.visible || !below.visible) ? 'Show both layers before merging' : 'Merge layer down'}
+                onClick={() => setDialog('merge-layer')}><Merge size={14} /><span>Merge</span></button>
+              <IconButton icon={ArrowUp} label="Move layer up" onClick={() => moveLayer(-1)} disabled={layer === project.layers[0]} />
+              <IconButton icon={ArrowDown} label="Move layer down" onClick={() => moveLayer(1)} disabled={layer === project.layers.at(-1)} />
+              <IconButton icon={Trash2} label="Delete layer" onClick={deleteLayer} disabled={project.layers.length < 2} />
+            </div>
+            <OpacitySlider key={layer.id} label="Layer opacity" name="Layer opacity" value={draftOpacity ?? layer.opacity ?? 1}
+              preview={value => setOpacityPreview(value === null ? null : { id: layer.id, value })}
+              save={value => {
+                setOpacityPreview(null);
+                if (value !== (layer.opacity ?? 1)) changeLayer(layer, { opacity: value });
+              }} />
+            <div className="layer-list">
+              {project.layers.map(item => <div key={item.id} className={'layer-row ' + (item.id === layer.id ? 'selected' : '')}>
+                <IconButton icon={item.visible ? Eye : EyeOff} label={(item.visible ? 'Hide ' : 'Show ') + item.name}
+                  onClick={() => changeLayer(item, { visible: !item.visible })} />
+                {renamingLayer === item.id
+                  ? <Rename label="Layer name" value={item.name} maxLength={40} save={name => changeLayer(item, { name })} close={() => setRenamingLayer(null)} />
+                  : <button className="layer-name" title="Double-click to rename layer" onClick={() => setLayerId(item.id)} onDoubleClick={() => setRenamingLayer(item.id)}>
+                    <span className="layer-thumbnail checker"><Bitmap project={project} frame={frame} layer={item} /></span>
+                    <span>{item.name}</span>
+                  </button>}
+                {item.id === layer.id && <span className="layer-indicator" />}
+              </div>)}
+            </div>
+          </section>
         </div>
+        <AnimationBar project={project} selected={animation} select={selectAnimation}
+          motion={() => { setPlayIndex(null); setFrameDrawer(false); setDialog('motion'); }}
+          highlightMotion={tutorialStep === 1 && !checks[0][1]}
+          create={() => { setFrameDrawer(false); setDialog('animation-new'); }}
+          rename={() => { setFrameDrawer(false); setDialog('animation-rename'); }}
+          remove={() => { setFrameDrawer(false); setDialog('animation-delete'); }}
+          speedControl={
+            <label className="fps-control" title={hasGifTiming ? 'Using original GIF timing. Choose an FPS to give all frames the same duration.' : 'Animation speed'}>
+              <select aria-label="Frames per second" value={hasGifTiming ? 'gif' : fps} onChange={event => setAnimationFps(Number(event.target.value))}>
+                {hasGifTiming && <option value="gif" disabled>GIF timing</option>}
+                {Array.from({ length: 30 }, (_, n) => <option key={n + 1} value={n + 1}>{n + 1} FPS</option>)}
+              </select><ChevronDown size={12} />
+            </label>
+          }
+          playbackControls={<>
+            <IconButton icon={SkipBack} label="Previous frame" onClick={() => selectFrame((playIndex ?? frameIndex) - 1)} />
+            <button type="button" className={'secondary-button preview-playback' +
+              (tutorialStep === 2 && !checks[0][1] ? ' tutorial-highlight' : '')} onClick={togglePlayback}>
+              {playback ? <Pause size={14} /> : <Play size={14} />}
+              {playback ? 'Pause preview' : 'Play preview'}
+            </button>
+            <IconButton icon={SkipForward} label="Next frame" onClick={() => selectFrame((playIndex ?? frameIndex) + 1)} />
+          </>} />
       </aside>
 
       <aside className="palette-dock" aria-label="Color palettes">

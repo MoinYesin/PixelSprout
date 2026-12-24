@@ -1,6 +1,18 @@
 # PixelSprout Sprite Studio
 
-PixelSprout is a browser-based pixel art and sprite animation editor for beginner game developers. Draw a sprite, animate it by hand or with Motion Maker, and export it for your game. Tiny Knight is the default starter, and **Quick guide → Start interactive tutorial** walks you through drawing, animating, and exporting on a practice canvas.
+PixelSprout is a browser-based pixel art and animation editor for beginner game developers. Draw sprites, turn a single frame into editable animations with Motion Maker, and export sprites and tilesets for your game.
+
+## Start your first sprite
+
+The editor opens with **Tiny Knight**, a ready-to-edit sprite with an idle animation. Choose **Quick guide → Start interactive tutorial** to practice drawing, animating, and exporting. To start from scratch or pick a terrain or prop template, choose **File → New project**.
+
+## Find your way around
+
+The editor uses near-black panels, pastel accents, and pixel details around a soft-black canvas. Compact toolbars leave more room to draw, and **Fit canvas** (`0`) centers your artwork and scales it to the available space.
+
+- **Left sidebar.** Access drawing tools, quick brush sizes, canvas settings, and the frame list. On phones, open **Frames** from the tool rail.
+- **Right sidebar.** Find the live preview, character and environment settings, layers, and animations. Layer controls and the **Layer opacity** slider sit above the layer list. **Animations** holds your clips, FPS, Motion Maker, and **Play preview**.
+- **Bottom dock.** Switch palettes, pick colors sampled from the current frame or project, and adjust **Frame opacity** for the current frame or selected frames.
 
 ## Run locally
 
@@ -22,9 +34,9 @@ The production build goes to `dist/`.
 
 ## What you can do
 
-- **Draw pixel art.** Use Pencil, Fill, Eyedropper, Line, Rectangle, Circle, and Ellipse. Choose a brush size and opacity, mirror strokes across one or both axes, and work with layers you can duplicate, merge, or fade.
-- **Edit selections and frames.** Box-select, trace with Lasso, or use Magic Wand. Move or copy pixels between frames and layers. Use the left sidebar to add, duplicate, and reorder frames. Check multiple frames to rotate them together or set their opacity from **Artwork colors**. On phones, open **Frames and animations** from the tool rail.
-- **Animate characters.** Keep named clips in one project, preview them with onion skin, or create editable motion from one frame with **Motion Maker**. **File → Sprite generator** opens the character builder and templates. Change linked character colors and gear across animations in **Character**.
+- **Draw pixel art.** Use Pencil, Fill, Eyedropper, Line, Rectangle, Circle, and Ellipse. Choose a brush size and opacity, mirror strokes with four-way symmetry, and work with layers you can duplicate, merge, or fade.
+- **Edit selections and frames.** Box-select, trace with Lasso, or use Magic Wand. Drag selected pixels to move them, or copy, cut, and paste them. Add, duplicate, and drag to reorder frames. Use **Canvas settings** to flip or rotate frames, or add transparent space with new dimensions or **Equal padding**.
+- **Animate characters.** Save named clips in one project and switch between them in **Animations**. Generate editable walk, run, jump, or attack clips from a single frame with **Motion Maker**. Use onion skin to see the previous and next frames as you draw. **File → Sprite generator** opens the character builder and templates. Change linked character colors and gear across animations in **Character**.
 - **Build environments.** Open terrain and prop starters from **File → New project**, or use **Environment** to place tiles and edit individual assets. Animate props with presets or individual frames. Export tileset PNGs, map JSON, or individual tile PNGs and metadata.
 - **Manage colors.** Create, rename, and reorder custom palettes in the bottom dock. Import GPL, PAL, hex text, or image colors, and export GIMP Palette (`.gpl`) files. **Artwork colors** shows colors from the current frame or the whole project and lets you replace matching colors across frames.
 - **Import and export.** Open individual images, import animated GIFs as editable frames, or slice a sprite sheet. Export a single PNG, a PNG sheet in a strip or grid, an animated GIF, or an editable `.pixelsprout.json` project.
@@ -42,6 +54,7 @@ The production build goes to `dist/`.
 | `Shift+D` | Duplicate the current frame |
 | `Shift` + click a frame | Select a range of frames |
 | `T` + scroll over the canvas | Rotate checked frames, or the current frame, in 90° steps |
+| `0` | Fit the artwork to the canvas area |
 | `Ctrl/Cmd+Z` | Undo |
 | `?` | Open the quick guide |
 

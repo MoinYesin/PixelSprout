@@ -10,12 +10,12 @@ const STEPS = [
   },
   {
     title: 'Make it move',
-    instruction: 'Open Frames and animations on the left. Use Motion Maker under Animations, or duplicate a frame and draw a change on the copy.',
+    instruction: 'Use Motion Maker in Animations, or duplicate a frame in Frames and draw a change on the copy.',
     next: 'Next: Preview',
   },
   {
     title: 'Preview your loop',
-    instruction: 'Choose your clip under Animations, then press Play in the Frames panel. Try changing FPS to adjust the speed.',
+    instruction: 'Choose your clip in Animations and click Play preview. Try changing FPS to adjust the speed.',
     next: 'Next: Export',
   },
   {

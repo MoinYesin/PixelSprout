@@ -5,8 +5,8 @@ export function SelectionOverlay({ mask, path, width, height, pixelSize }) {
   useLayoutEffect(() => {
     const ctx = ref.current.getContext('2d');
     ctx.clearRect(0, 0, width * pixelSize, height * pixelSize);
-    ctx.strokeStyle = '#dcffc4';
-    ctx.fillStyle = '#a8ec7230';
+    ctx.strokeStyle = '#dddddd';
+    ctx.fillStyle = '#ffffff1c';
     ctx.beginPath();
     if (path?.length) {
       const [first, ...rest] = path;
